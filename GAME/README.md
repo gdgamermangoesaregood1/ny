@@ -47,8 +47,16 @@ lighting, independent of your flashlight setting or mouse aim.
    Sleeping/stunned ghosts are harmless. Recover the manuscript at the far right,
    then return to the left entrance to reach the prison.
 4. **Lava prison:** a camera reveal shows your friend caged over a lava pit.
-   Sneak past guards and use the lever near the cage. It extends a safe landing
-   bridge and drops the cage onto it in a cutscene. Your freed friend follows
+   The cage lever starts locked below a floor hatch. Sneak past the guards and
+   enter the **CONTROL** door beside it with E.
+   - **Control room detour:** sneak through another guarded corridor with closets
+     to reach the red button at the far right. Press E nearby, or left-click the
+     button while standing near it. A cutscene shows the prison floor opening
+     and the lever rising. The alarm starts a chase: return to the left door and
+     press E to get back to the prison. The original prison guards retain their
+     positions and used stuns while you are away.
+   - Back in the prison, use the now-raised lever with E. It extends a safe landing
+     bridge and drops the cage onto it in a cutscene. Your freed friend follows
    your actual route with a short delay, including your jumps. Releasing the cage
    wakes the guards and starts a chase: alarmed ghosts follow running noise and
    float through walls and over gaps. Closets and quiet sneaking still conceal
@@ -68,7 +76,10 @@ attempt. Death restarts the current level, resetting ghost stun allowances and
 any local rescue progress; dying in the palace also resets the manuscript.
 In the station, death or missing the train restarts that station with your friend
 already rescued and a fresh departure timer.
-In the sewers and ghost palace, only a small light circle around the explorer and
+Control-room death resets its button and alarm, so you must press the button
+again. Once you escape back to the prison, the lever unlock is kept through
+prison retries. R resets the whole quest, including the button/lever unlock.
+In the sewers, ghost palace, and control room, only a small light circle around the explorer and
 the mouse-aimed flashlight beam reveal the world. Everything else is completely
 black. Light gradually fades toward the beam's edges and far end, and the
 explorer's light circle also has a soft edge. Turning off the flashlight leaves

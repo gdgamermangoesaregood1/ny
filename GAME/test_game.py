@@ -330,6 +330,18 @@ class GameTests(unittest.TestCase):
         game.update(defaultdict(bool), [key_event(pygame.K_e)])
         self.assertEqual(game.scene, "rescue_preview")
         game.finish_scene()
+        travel(game.level.control_door.x)
+        game.update(defaultdict(bool), [key_event(pygame.K_e)])
+        self.assertEqual(game.level_index, 5)
+        travel(game.level.button.x)
+        game.update(defaultdict(bool), [key_event(pygame.K_e)])
+        self.assertEqual(game.scene, "lever_rise")
+        game.finish_scene()
+        self.assertTrue(all(ghost.chasing for ghost in game.ghosts))
+        travel(20)
+        game.update(defaultdict(bool), [key_event(pygame.K_e)])
+        self.assertEqual(game.level_index, 3)
+        self.assertTrue(game.lever_unlocked)
         travel(780)
         game.update(defaultdict(bool), [key_event(pygame.K_e)])
         self.assertEqual(game.scene, "cage_drop")
@@ -420,6 +432,20 @@ class GameTests(unittest.TestCase):
         self.assertIsNone(game.scene)
         game.player.rect.bottomleft = (game.level.lever.x, 150)
         game.update(keys, [key_event(pygame.K_e)])
+        self.assertIsNone(game.scene)
+        self.assertFalse(game.lever_unlocked)
+        game.player.rect.bottomleft = (game.level.control_door.x, 150)
+        game.update(keys, [key_event(pygame.K_e)])
+        self.assertEqual(game.level_index, 5)
+        game.player.rect.bottomleft = (game.level.button.x, 150)
+        game.update(keys, [key_event(pygame.K_e)])
+        self.assertEqual(game.scene, "lever_rise")
+        game.update(keys, [key_event(pygame.K_RETURN)])
+        game.player.rect.bottomleft = (game.level.exit.x, 150)
+        game.update(keys, [key_event(pygame.K_e)])
+        self.assertEqual(game.level_index, 3)
+        game.player.rect.bottomleft = (game.level.lever.x, 150)
+        game.update(keys, [key_event(pygame.K_e)])
         self.assertEqual(game.scene, "cage_drop")
         self.assertIn(game.level.bridge, game.level.platforms)
         game.update(keys, [key_event(pygame.K_RETURN)])
@@ -468,6 +494,92 @@ class GameTests(unittest.TestCase):
             self.assertEqual(game.player.rect.topleft, game.level.spawn)
             self.assertFalse(game.has_manuscript)
             self.assertTrue(game.message_time)
+
+    def test_control_room_button_unlocks_lever_only_after_return_and_keeps_prison_guards(self):
+        game = self.make_game()
+        game.load_level(3)
+        guards = game.ghosts
+        guards[0].stuns_used = 2
+        guards[0].x = 350
+        game.player.rect.bottomleft = (game.level.lever.x, 150)
+        game.interact()
+        self.assertIsNone(game.scene)
+        self.assertIsNone(game.friend)
+        self.assertIn("LOCKED", game.message)
+        game.player.rect.bottomleft = (game.level.control_door.x, 150)
+        game.interact()
+        self.assertEqual(game.level_index, 5)
+        self.assertIs(game.prison_ghosts, guards)
+        game.player.rect.bottomleft = (game.level.button.x, 150)
+        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1)
+        game.update(defaultdict(bool), [click],
+                    (game.level.button.centerx - game.camera(), game.level.button.centery))
+        self.assertEqual(game.scene, "lever_rise")
+        self.assertFalse(game.lever_unlocked)
+        for _ in range(SCENE_LENGTHS["lever_rise"]):
+            game.update(defaultdict(bool), [])
+        self.assertTrue(game.button_pressed)
+        self.assertFalse(game.lever_unlocked)
+        self.assertTrue(all(ghost.chasing for ghost in game.ghosts))
+        game.interact()
+        self.assertIsNone(game.scene, "The same button must not restart the cutscene")
+        game.player.rect.bottomleft = (game.level.exit.x, 150)
+        game.interact()
+        self.assertEqual(game.level_index, 3)
+        self.assertTrue(game.lever_unlocked)
+        self.assertIs(game.ghosts, guards)
+        self.assertEqual(game.ghosts[0].stuns_used, 2)
+        self.assertEqual(game.ghosts[0].x, 350)
+        self.assertFalse(any(ghost.chasing for ghost in game.ghosts))
+        game.player.rect.bottomleft = (game.level.lever.x, 150)
+        game.interact()
+        self.assertEqual(game.scene, "cage_drop")
+        self.assertIn(game.level.bridge, game.level.platforms)
+
+    def test_control_room_death_resets_button_but_completed_unlock_survives_prison_retry(self):
+        game = self.make_game()
+        game.load_level(3)
+        game.player.rect.bottomleft = (game.level.control_door.x, 150)
+        game.interact()
+        checkpoint = game.prison_ghosts
+        game.player.rect.bottomleft = (game.level.button.x, 150)
+        game.interact()
+        game.finish_scene()
+        game.ghosts[0].x, game.ghosts[0].y = game.player.rect.topleft
+        game.update(defaultdict(bool), [])
+        self.assertEqual(game.level_index, 5)
+        self.assertFalse(game.button_pressed)
+        self.assertFalse(game.lever_unlocked)
+        self.assertIs(game.prison_ghosts, checkpoint)
+        self.assertFalse(any(ghost.chasing for ghost in game.ghosts))
+        game.player.rect.bottomleft = (game.level.button.x, 150)
+        game.interact()
+        game.finish_scene()
+        game.player.rect.bottomleft = (game.level.exit.x, 150)
+        game.interact()
+        game.player.rect.top = HEIGHT
+        game.update(defaultdict(bool), [])
+        self.assertEqual(game.level_index, 3)
+        self.assertTrue(game.lever_unlocked)
+        game.update(defaultdict(bool), [key_event(pygame.K_r)])
+        self.assertFalse(game.lever_unlocked)
+        self.assertIsNone(game.prison_ghosts)
+
+    def test_control_room_can_be_left_without_pressing_button_and_cannot_be_activated_remotely(self):
+        game = self.make_game()
+        game.load_level(3)
+        game.player.rect.bottomleft = (game.level.control_door.x, 150)
+        game.interact()
+        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1)
+        game.update(defaultdict(bool), [click],
+                    (game.level.button.centerx - game.camera(), game.level.button.centery))
+        self.assertIsNone(game.scene)
+        self.assertFalse(game.button_pressed)
+        game.player.rect.bottomleft = (game.level.exit.x, 150)
+        game.interact()
+        self.assertEqual(game.level_index, 3)
+        self.assertFalse(game.lever_unlocked)
+        self.assertIsNone(game.prison_ghosts)
 
     def test_cage_release_starts_a_chase_that_crosses_gaps_and_can_be_stunned(self):
         game = self.make_game()
@@ -584,7 +696,7 @@ class GameTests(unittest.TestCase):
         game = self.make_game()
         surface = pygame.Surface((WIDTH, HEIGHT))
         font = pygame.font.Font(None, 12)
-        for index in (1, 2):
+        for index in (1, 2, 5):
             with self.subTest(level=index):
                 game.load_level(index)
                 game.flashlight_prompt = False
@@ -718,7 +830,7 @@ class GameTests(unittest.TestCase):
         font = pygame.font.Font(None, 12)
         scene_levels = {"intro": 0, "manhole": 0, "sewer_flight": 1,
                         "rescue_preview": 3, "cage_drop": 3, "station_drop": 4,
-                        "train": 4, "ending": 4}
+                        "train": 4, "ending": 4, "lever_rise": 5}
         for scene, index in scene_levels.items():
             with self.subTest(scene=scene):
                 game.load_level(index)
@@ -740,7 +852,7 @@ class GameTests(unittest.TestCase):
         game = self.make_game()
         surface = pygame.Surface((WIDTH, HEIGHT))
         font = pygame.font.Font(None, 12)
-        for index in range(5):
+        for index in range(6):
             game.load_level(index)
             game.draw(surface, font, (200, 90))
             game.player.rect.x = game.level.width - 20
@@ -750,7 +862,7 @@ class GameTests(unittest.TestCase):
         game.draw(surface, font, (200, 90))
         scene_levels = {"intro": 0, "manhole": 0, "sewer_flight": 1,
                         "rescue_preview": 3, "cage_drop": 3, "station_drop": 4,
-                        "train": 4, "ending": 4}
+                        "train": 4, "ending": 4, "lever_rise": 5}
         for scene, index in scene_levels.items():
             game.load_level(index)
             game.start_scene(scene)

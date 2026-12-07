@@ -30,6 +30,8 @@ class Level:
     cage: pygame.Rect | None = None
     bridge: pygame.Rect | None = None
     lava: bool = False
+    control_door: pygame.Rect | None = None
+    button: pygame.Rect | None = None
 
 
 def create_levels() -> list[Level]:
@@ -81,12 +83,20 @@ def create_levels() -> list[Level]:
               closets=tuple(pygame.Rect(x, 118, 20, 32) for x in (180, 410, 670)),
               lever=pygame.Rect(780, 130, 12, 20),
               cage=pygame.Rect(860, 45, 30, 30),
-              bridge=pygame.Rect(840, 150, 90, 8), lava=True),
+              bridge=pygame.Rect(840, 150, 90, 8), lava=True,
+              control_door=pygame.Rect(735, 122, 20, 28)),
         Level("THE LAST TRAIN", 1300,
               [pygame.Rect(0, 75, 90, 12), pygame.Rect(90, 105, 65, 12),
                pygame.Rect(155, 130, 65, 12), pygame.Rect(220, 150, 1080, 30)],
               [], (25, 10), pygame.Rect(1210, 122, 50, 28),
               [(-130, -50), (-230, -150)]),
+        Level("THE LEVER CONTROL ROOM", 900,
+              [pygame.Rect(0, 150, 900, 30), pygame.Rect(220, 112, 24, 38),
+               pygame.Rect(460, 105, 24, 45)],
+              [], (25, 130), pygame.Rect(20, 122, 20, 28),
+              [(270, 410), (510, 680)],
+              closets=tuple(pygame.Rect(x, 118, 20, 32) for x in (170, 390, 620)),
+              button=pygame.Rect(820, 120, 12, 12)),
     ]
 
 

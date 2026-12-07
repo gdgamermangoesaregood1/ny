@@ -4,7 +4,7 @@ import pygame
 SCENE_LENGTHS = {
     "intro": 600, "manhole": 180, "sewer_flight": 360,
     "rescue_preview": 240, "cage_drop": 180, "station_drop": 90,
-    "train": 180, "ending": 720,
+    "train": 180, "ending": 720, "lever_rise": 180,
 }
 
 
@@ -77,7 +77,34 @@ def draw_ending(surface: pygame.Surface, font: pygame.font.Font, elapsed: int) -
 def draw_story_overlay(surface: pygame.Surface, font: pygame.font.Font,
                        scene: str, elapsed: int) -> None:
     progress = elapsed / SCENE_LENGTHS[scene]
-    if scene == "ending":
+    if scene == "lever_rise":
+        surface.fill((30, 39, 43))
+        for x in range(0, 320, 48):
+            for y in range(32, 150, 16):
+                pygame.draw.rect(surface, (57, 64, 64), (x, y, 46, 14), 1)
+        pygame.draw.rect(surface, (80, 81, 76), (0, 150, 320, 30))
+        pygame.draw.rect(surface, (180, 62, 28), (220, 162, 65, 18))
+        pygame.draw.line(surface, (248, 178, 57), (220, 162), (284, 162), 2)
+        cage = pygame.Rect(238, 52, 30, 30)
+        pygame.draw.line(surface, (160, 155, 133), (cage.centerx, 22), (cage.centerx, cage.top))
+        draw_friend(surface, cage.x + 10, cage.bottom - 20)
+        pygame.draw.rect(surface, (160, 155, 133), cage, 2)
+        for x in range(cage.x + 5, cage.right, 5):
+            pygame.draw.line(surface, (160, 155, 133), (x, cage.top), (x, cage.bottom))
+        opening = round(16 * min(1, elapsed / 70))
+        pygame.draw.rect(surface, (8, 13, 18), (130, 147, 32, 10))
+        pygame.draw.rect(surface, (127, 124, 101), (130 - opening, 147, 16, 4))
+        pygame.draw.rect(surface, (127, 124, 101), (146 + opening, 147, 16, 4))
+        rise = min(1, max(0, (elapsed - 70) / 80))
+        head_y = round(160 - rise * 32)
+        if head_y < 150:
+            pygame.draw.rect(surface, (95, 94, 81), (140, 145, 14, 5))
+            pygame.draw.line(surface, (176, 146, 83), (147, 146), (140, head_y), 3)
+            pygame.draw.circle(surface, (212, 126, 80), (140, head_y), 3)
+        pygame.draw.circle(surface, (217, 79, 71) if elapsed // 15 % 2 else (97, 44, 43), (55, 48), 5)
+        text = ("THE FLOOR OPENS... THE CAGE LEVER RISES!" if elapsed < 150 else
+                "ALARM! GET BACK TO THE CONTROL ROOM DOOR!")
+    elif scene == "ending":
         text = draw_ending(surface, font, elapsed)
     elif scene == "intro":
         surface.fill((31, 38, 54))
@@ -113,7 +140,7 @@ def draw_story_overlay(surface: pygame.Surface, font: pygame.font.Font,
             "train": "YOU MADE IT! THE DOORS CLOSE BEHIND YOU.",
         }[scene]
     pygame.draw.rect(surface, (8, 11, 19), (0, 0, 320, 22))
-    bottom = 168 if scene == "rescue_preview" else 153
+    bottom = 168 if scene in ("rescue_preview", "lever_rise") else 153
     pygame.draw.rect(surface, (8, 11, 19), (0, bottom, 320, 180 - bottom))
     label = font.render(text, True, (232, 219, 168))
     surface.blit(label, ((320 - label.get_width()) // 2, bottom + (2 if bottom == 168 else 6)))

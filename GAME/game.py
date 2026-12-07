@@ -41,6 +41,8 @@ class Game:
         self.beam_gradient = radial_light(BEAM_RANGE, 255)
         self.glow_gradient = radial_light(GLOW_RADIUS, 215)
         self.completed = False
+        self.lever_unlocked = False
+        self.prison_ghosts: list[Ghost] | None = None
         self.message = ""
         self.message_time = 0
         self.frame = 0
@@ -60,6 +62,7 @@ class Game:
         self.friend_trail: deque[tuple[pygame.Rect, int]] = deque()
         self.flashlight_prompt = index == 1 and not self.flashlight
         self.train_time = TRAIN_FRAMES
+        self.button_pressed = False
         if index == 4:
             self.player.on_ground = False
             self.release_friend()
@@ -71,6 +74,18 @@ class Game:
         self.friend = Explorer(self.player.rect.topleft)
         self.friend_trail = deque((self.player.rect.copy(), self.player.facing)
                                   for _ in range(30))
+
+    def return_to_prison(self) -> None:
+        assert self.prison_ghosts is not None
+        guards = self.prison_ghosts
+        self.lever_unlocked = self.lever_unlocked or self.button_pressed
+        self.load_level(3)
+        assert self.level.control_door is not None
+        self.player.rect.bottomleft = (self.level.control_door.x + 4, 150)
+        self.ghosts = guards
+        self.prison_ghosts = None
+        self.notify("THE LEVER IS READY. E: LOWER THE CAGE." if self.lever_unlocked else
+                    "THE LEVER IS STILL LOCKED. FIND THE CONTROL ROOM BUTTON.")
 
     def start_scene(self, name: str) -> None:
         self.scene, self.scene_frame = name, 0
@@ -91,6 +106,11 @@ class Game:
             for ghost in self.ghosts:
                 ghost.begin_chase(self.player)
             self.notify("THE GHOSTS HEARD THE CAGE! RUN TO THE SUBWAY!")
+        elif scene == "lever_rise":
+            self.button_pressed = True
+            for ghost in self.ghosts:
+                ghost.begin_chase(self.player)
+            self.notify("ALARM! GET BACK TO THE DOOR ON THE LEFT!")
         elif scene == "station_drop":
             # Skipping still leaves both characters safely at the shaft landing.
             self.player.rect.bottom = self.level.platforms[0].top
@@ -133,7 +153,24 @@ class Game:
                 return
         if self.level.lever is not None and reach.colliderect(self.level.lever):
             if self.friend is None:
-                self.start_scene("cage_drop")
+                if self.lever_unlocked:
+                    self.start_scene("cage_drop")
+                else:
+                    self.notify("LEVER LOCKED. ENTER THE CONTROL ROOM DOOR NEXT TO IT.")
+            return
+        if self.level.control_door is not None and reach.colliderect(self.level.control_door):
+            if self.lever_unlocked:
+                self.notify("CONTROL ROOM CLEARED. USE THE LEVER.")
+            else:
+                self.prison_ghosts = self.ghosts
+                self.load_level(5)
+                self.notify("SNEAK RIGHT TO THE BUTTON. E / CLICK: PRESS IT.")
+            return
+        if self.level.button is not None and reach.colliderect(self.level.button):
+            if self.button_pressed:
+                self.notify("BUTTON ACTIVE. RETURN TO THE LEFT DOOR!")
+            else:
+                self.start_scene("lever_rise")
             return
         if (self.level.manuscript is not None and not self.has_manuscript
                 and reach.colliderect(self.level.manuscript)):
@@ -163,6 +200,8 @@ class Game:
                     self.start_scene("train")
                 else:
                     self.notify("WAIT FOR YOUR FRIEND BEFORE BOARDING!")
+            elif self.level_index == 5:
+                self.return_to_prison()
             else:
                 self.notify("FIND THE MANUSCRIPT BEFORE LEAVING.")
 
@@ -173,7 +212,14 @@ class Game:
         jump, interact, burst = False, False, False
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                burst = True
+                button = self.level.button
+                if (button is not None and not self.scene and not self.player.hidden
+                        and self.player.on_ground
+                        and self.player.rect.inflate(16, 12).colliderect(button)
+                        and button.collidepoint(mouse[0] + self.camera(), mouse[1])):
+                    interact = True
+                else:
+                    burst = True
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_f and not self.scene:
                     self.flashlight = not self.flashlight
@@ -186,6 +232,8 @@ class Game:
                 elif event.key == pygame.K_r:
                     self.completed = False
                     self.flashlight = False
+                    self.lever_unlocked = False
+                    self.prison_ghosts = None
                     self.load_level(0)
                     self.start_scene("intro")
                 elif event.key == pygame.K_RETURN and self.scene:
@@ -276,7 +324,7 @@ class Game:
         if self.scene:
             return
         light = pygame.Surface((WIDTH, HEIGHT))
-        ambient = 0 if self.level_index in (1, 2) else 190 if self.level_index == 4 else 100
+        ambient = 0 if self.level_index in (1, 2, 5) else 190 if self.level_index == 4 else 100
         light.fill((ambient,) * 3)
         origin = (self.player.rect.centerx - self.camera(), self.player.rect.y + 5)
         if self.flashlight:
@@ -316,7 +364,7 @@ class Game:
         camera = self.camera()
         surface.fill((37, 44, 59) if self.level_index == 0 else (30, 39, 43))
         for x in range(-camera % 48 - 48, WIDTH, 48):
-            if self.level_index == 0 or (self.level_index == 3 and self.friend is not None):
+            if self.level_index == 0:
                 pygame.draw.rect(surface, (24, 30, 43), (x, 48 + (x // 48 % 3) * 12, 36, 120))
                 for y in (68, 90, 112):
                     pygame.draw.rect(surface, (62, 63, 54), (x + 8, y, 4, 6))
@@ -366,7 +414,7 @@ class Game:
                 pygame.draw.polygon(surface, (187, 151, 127),
                                     [(x, rect.bottom), (x + 2, rect.top), (x + 4, rect.bottom)])
         exit_rect = self.level.exit.move(-camera, 0)
-        if self.level_index == 0:
+        if self.level_index == 0 or (self.level_index == 3 and self.friend is not None):
             pygame.draw.ellipse(surface, (20, 24, 26), exit_rect)
             if self.scene == "manhole":
                 for y in range(151, HEIGHT, 5):
@@ -374,6 +422,28 @@ class Game:
                                      (exit_rect.x + 7, y), (exit_rect.right - 7, y))
         elif self.level_index != 4:
             pygame.draw.rect(surface, (124, 112, 77), exit_rect, 2)
+        if self.level.control_door is not None:
+            rect = self.level.control_door.move(-camera, 0)
+            pygame.draw.rect(surface, (40, 53, 57), rect)
+            pygame.draw.rect(surface, (116, 172, 147), rect, 2)
+            surface.blit(font.render("CONTROL", True, CREAM), (rect.x - 8, rect.y - 9))
+            pygame.draw.circle(surface, CREAM, (rect.right - 5, rect.centery), 1)
+        if self.level.button is not None:
+            rect = self.level.button.move(-camera, 0)
+            pygame.draw.rect(surface, (108, 112, 107), (rect.centerx - 2, rect.bottom, 4, 150 - rect.bottom))
+            pygame.draw.rect(surface, (108, 112, 107), rect.inflate(8, 8))
+            pygame.draw.rect(surface, (106, 189, 131) if self.button_pressed else (220, 87, 77), rect)
+            surface.blit(font.render("E / CLICK", True, CREAM), (rect.x - 10, rect.y - 16))
+        if self.level_index == 5:
+            for world_x in (100, 340, 580, 780):
+                x = world_x - camera
+                pygame.draw.rect(surface, (65, 74, 80), (x, 57, 38, 42), 2)
+                pygame.draw.rect(surface, (49, 107, 93), (x + 5, 63, 28, 18))
+                pygame.draw.line(surface, (115, 181, 137), (x + 8, 75), (x + 26, 69), 1)
+                pygame.draw.line(surface, (97, 79, 70), (x + 19, 99), (x + 19, 118), 2)
+            if self.button_pressed and self.level.button is not None:
+                color = (217, 79, 71) if self.frame // 15 % 2 else (97, 44, 43)
+                pygame.draw.circle(surface, color, (self.level.button.x - camera, 45), 4)
         for closet in self.level.closets:
             rect = closet.move(-camera, 0)
             pygame.draw.rect(surface, (74, 51, 42), rect)
@@ -385,9 +455,14 @@ class Game:
                 surface.blit(font.render("HIDDEN", True, CREAM), (rect.x - 4, rect.y - 9))
         if self.level.lever is not None:
             rect = self.level.lever.move(-camera, 0)
-            pygame.draw.rect(surface, (95, 94, 81), (rect.x, rect.bottom - 5, 14, 5))
-            end = (rect.right, rect.top + 5) if self.friend is not None else rect.topleft
-            pygame.draw.line(surface, (176, 146, 83), (rect.centerx, rect.bottom - 5), end, 3)
+            if self.lever_unlocked:
+                pygame.draw.rect(surface, (16, 22, 25), (rect.x - 4, 147, 22, 9))
+                pygame.draw.rect(surface, (95, 94, 81), (rect.x, rect.bottom - 5, 14, 5))
+                end = (rect.right, rect.top + 5) if self.friend is not None else rect.topleft
+                pygame.draw.line(surface, (176, 146, 83), (rect.centerx, rect.bottom - 5), end, 3)
+            else:
+                pygame.draw.rect(surface, (137, 112, 76), (rect.x - 4, 148, 22, 3), 1)
+                surface.blit(font.render("LOCKED", True, CREAM), (rect.x - 7, 136))
         if self.level.cage is not None and self.friend is None:
             rect = self.level.cage.move(-camera, 0)
             if self.scene == "cage_drop":
@@ -477,12 +552,15 @@ class Game:
             draw_story_overlay(surface, font, self.scene, self.scene_frame)
             return
         pygame.draw.rect(surface, INK, (0, 0, WIDTH, 31))
-        surface.blit(font.render(f"{self.level_index + 1}/5  {self.level.name}", True, CREAM), (7, 4))
+        chapter = "SIDE ROOM" if self.level_index == 5 else f"{self.level_index + 1}/5"
+        surface.blit(font.render(f"{chapter}  {self.level.name}", True, CREAM), (7, 4))
         objective = ("E: CLIMB DOWN THE MANHOLE", "E: ENTER THE ARCHIVE",
                      "E: CLOSET / MANUSCRIPT   CLICK: STUN",
                      "GHOSTS CHASING! RIGHT: SUBWAY SHAFT" if self.friend is not None else
-                     "E: CLOSET / LEVER / SUBWAY",
-                     f"LAST TRAIN: {math.ceil(self.train_time / FPS)}s  SHIFT: SPRINT ->")[self.level_index]
+                     "E: LEVER / LOWER CAGE" if self.lever_unlocked else "E: CONTROL DOOR / UNLOCK LEVER",
+                     f"LAST TRAIN: {math.ceil(self.train_time / FPS)}s  SHIFT: SPRINT ->",
+                     "ALARM! RETURN LEFT TO THE DOOR!" if self.button_pressed else
+                     "SNEAK RIGHT. E / CLICK: BUTTON")[self.level_index]
         surface.blit(font.render(objective, True, (165, 182, 174)), (7, 17))
         pygame.draw.rect(surface, INK, (0, 166, WIDTH, 14))
         status = "F: LIGHT " + ("ON" if self.flashlight else "OFF")
