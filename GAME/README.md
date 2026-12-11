@@ -2,6 +2,16 @@
 
 A standalone retro platformer. All pixel sprites and scenery are drawn in code;
 no downloaded assets are needed. The original game outside this folder is unchanged.
+The game launches fullscreen with the original pixel-art proportions preserved;
+press Escape to quit.
+
+The bundled MP3 in this folder provides background music. The opening cutscene
+is silent; streets start at **0:18**, sewers at **0:32**, and palace at **1:13**.
+Music continues through the prison, control room, subway, and ending without
+seeking again. Same-level retries do not interrupt it. Restarting with R silences
+the intro and restarts the streets cue afterward. Keep the MP3 beside `music.py`.
+If the track or an audio device is unavailable, the game runs without music and
+prints a warning.
 
 From the repository root, with Python 3.10 or newer:
 

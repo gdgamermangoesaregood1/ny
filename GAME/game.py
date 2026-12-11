@@ -1,4 +1,4 @@
-"""A standalone, asset-free retro explorer platformer."""
+"""A standalone retro explorer platformer."""
 
 import math
 from collections import deque
@@ -9,9 +9,11 @@ import pygame
 
 if __package__:
     from .cinematics import SCENE_LENGTHS, draw_friend, draw_spirit, draw_story_overlay, zoom
+    from .music import Soundtrack
     from .world import Explorer, Ghost, SPRINT_SPEED, TRAIN_FRAMES, WALK_SPEED, create_levels
 else:
     from cinematics import SCENE_LENGTHS, draw_friend, draw_spirit, draw_story_overlay, zoom
+    from music import Soundtrack
     from world import Explorer, Ghost, SPRINT_SPEED, TRAIN_FRAMES, WALK_SPEED, create_levels
 
 
@@ -584,12 +586,14 @@ class Game:
 
 def main() -> None:
     pygame.init()
-    screen = pygame.display.set_mode((WIDTH * SCALE, HEIGHT * SCALE))
+    screen = pygame.display.set_mode((WIDTH * SCALE, HEIGHT * SCALE),
+                                     pygame.FULLSCREEN | pygame.SCALED)
     pygame.display.set_caption("The Lost Manuscript")
     surface = pygame.Surface((WIDTH, HEIGHT))
     font = pygame.font.Font(None, 12)
     clock = pygame.time.Clock()
     game = Game()
+    soundtrack = Soundtrack()
     running = True
     while running:
         clock.tick(FPS)
@@ -601,6 +605,7 @@ def main() -> None:
         mouse = pygame.mouse.get_pos()
         aim = (mouse[0] // SCALE, mouse[1] // SCALE)
         game.update(pygame.key.get_pressed(), events, aim)
+        soundtrack.update(game.level_index, game.scene)
         game.draw(surface, font, aim)
         pygame.transform.scale(surface, screen.get_size(), screen)
         pygame.display.flip()
